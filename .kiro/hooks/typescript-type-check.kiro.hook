@@ -1,0 +1,17 @@
+{
+  "enabled": true,
+  "name": "Verificar Tipagem TypeScript",
+  "description": "Verifica se todas as funções têm tipos de retorno definidos e se não há uso de any em arquivos TypeScript",
+  "version": "1",
+  "when": {
+    "type": "fileEdited",
+    "patterns": [
+      "**/*.ts",
+      "**/*.tsx"
+    ]
+  },
+  "then": {
+    "type": "askAgent",
+    "prompt": "Analise o arquivo TypeScript salvo e verifique: 1) Se todas as funções têm tipos de retorno explicitamente definidos, 2) Se há uso de 'any' no código. Se encontrar problemas, alerte e sugira as correções necessárias com tipos apropriados."
+  }
+}
