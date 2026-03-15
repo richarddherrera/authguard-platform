@@ -1,5 +1,7 @@
 import { BrowserRouter, Routes, Route, Navigate } from 'react-router-dom'
 import { useAuthContext } from './lib/AuthContext'
+import InvitePage from './pages/dashboard/InvitePage'
+
 
 // Páginas — vamos criar em seguida
 import LoginPage from './pages/auth/LoginPage'
@@ -45,10 +47,19 @@ export default function App() {
             <CreateOrgPage />
           </PrivateRoute>
         } />
+        <Route path="/convidar" element={
+          <PrivateRoute>
+            <InvitePage />
+          </PrivateRoute>
+        } />
 
         {/* Redireciona a raiz para o login */}
         <Route path="/" element={<Navigate to="/login" replace />} />
       </Routes>
     </BrowserRouter>
+    
+
+
   )
+  
 }
