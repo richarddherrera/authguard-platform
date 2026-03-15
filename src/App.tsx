@@ -1,6 +1,7 @@
 import { BrowserRouter, Routes, Route, Navigate } from 'react-router-dom'
 import { useAuthContext } from './lib/AuthContext'
 import InvitePage from './pages/dashboard/InvitePage'
+import AuditLogsPage from './pages/dashboard/AuditLogsPage'
 
 
 // Páginas — vamos criar em seguida
@@ -50,6 +51,11 @@ export default function App() {
         <Route path="/convidar" element={
           <PrivateRoute>
             <InvitePage />
+          </PrivateRoute>
+        } />
+        <Route path="/audit-logs" element={
+          <PrivateRoute>
+            <AuditLogsPage />
           </PrivateRoute>
         } />
 

@@ -127,6 +127,59 @@ export default function DashboardPage() {
       setMembers(prev =>
         prev.map(m => m.id === memberId ? { ...m, role: newRole } : m)
       )
+
+      // Buscar o nome do membro afetado diretamente do banco
+      const { data: affectedMemberData } = await supabase
+        .from('organization_members')
+        .select('user_id')
+        .eq('id', memberId)
+        .single()
+
+      let memberName = 'um membro'
+      if (affectedMemberData?.user_id) {
+        const { data: affectedProfile } = await supabase
+          .from('profiles')
+          .select('first_name, last_name')
+          .eq('id', affectedMemberData.user_id)
+          .single()
+        
+        if (affectedProfile?.first_name && affectedProfile?.last_name) {
+          memberName = `${affectedProfile.first_name} ${affectedProfile.last_name}`
+        }
+      }
+
+      // Buscar o nome do usuário que está fazendo a mudança
+      let changedByName = 'Alguém'
+      if (user?.id) {
+        const { data: currentUserProfile } = await supabase
+          .from('profiles')
+          .select('first_name, last_name')
+          .eq('id', user.id)
+          .single()
+        
+        if (currentUserProfile?.first_name && currentUserProfile?.last_name) {
+          changedByName = `${currentUserProfile.first_name} ${currentUserProfile.last_name}`
+        }
+      }
+
+      const { error: logError } = await supabase
+        .from('audit_logs')
+        .insert({
+          org_id: org?.id,
+          user_id: user?.id,
+          action: 'role.changed',
+          metadata: {
+            member_id: memberId,
+            from: currentRole,
+            to: newRole,
+            member_name: memberName,
+            changed_by_name: changedByName
+          }
+        })
+
+      if (logError) {
+        console.error('Erro ao gravar audit log:', logError)
+      }
     }
   }
 
@@ -231,6 +284,11 @@ export default function DashboardPage() {
           <span className={`text-xs px-2 py-1 rounded-full border ${roleColors[userRole ?? 'member']}`}>
             {userRole}
           </span>
+          {(userRole === 'owner' || userRole === 'admin') && (
+            <button onClick={() => navigate('/audit-logs')} className="text-zinc-400 hover:text-white text-sm transition-colors">
+              Ver logs
+            </button>
+          )}
           <button onClick={handleLogout} className="text-zinc-400 hover:text-white text-sm transition-colors">
             Sair
           </button>
