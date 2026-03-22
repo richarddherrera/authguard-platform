@@ -28,15 +28,18 @@ export default function CreateOrgPage() {
     setSlug(generateSlug(value))
   }
 
-  async function handleSubmit(e: React.FormEvent) {
+  async function handleSubmit(e: React.FormEvent): Promise<void> {
     e.preventDefault()
     if (!user) return
     setLoading(true)
     setError(null)
 
-    const { error: orgError } = await supabase
+    // Criar a organização e retornar os dados diretamente
+    const { data: newOrg, error: orgError } = await supabase
       .from('organizations')
       .insert({ name, slug })
+      .select()
+      .single()
 
     if (orgError) {
       setError(orgError.message.includes('unique') ? 'Esse slug já está em uso. Tente outro nome.' : 'Erro ao criar organização.')
@@ -44,28 +47,22 @@ export default function CreateOrgPage() {
       return
     }
 
-    const { data: orgData, error: selectError } = await supabase
-      .from('organizations')
-      .select('id')
-      .eq('slug', slug)
-      .single()
-
-    if (selectError || !orgData) {
-      setError('Erro ao localizar organização criada.')
-      setLoading(false)
-      return
-    }
-
+    // Inserir o usuário como owner em organization_members
     const { error: memberError } = await supabase
       .from('organization_members')
-      .insert({ org_id: orgData.id, user_id: user.id, role: 'owner' })
+      .insert({
+        org_id: newOrg.id,
+        user_id: user.id,
+        role: 'owner'
+      })
 
     if (memberError) {
-      setError('Erro ao configurar organização.')
+      setError('Erro ao vincular usuário à organização.')
       setLoading(false)
       return
     }
 
+    // Redirecionar direto para o dashboard
     navigate('/dashboard')
   }
 

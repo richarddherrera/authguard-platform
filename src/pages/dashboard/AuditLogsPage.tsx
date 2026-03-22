@@ -12,6 +12,24 @@ interface AuditLog {
   created_at: string
 }
 
+interface RoleChangedMetadata {
+  from: string
+  to: string
+  member_name?: string
+  changed_by_name?: string
+}
+
+interface MemberInvitedMetadata {
+  invited_email: string
+  role: string
+}
+
+interface TestMemberAddedMetadata {
+  member_name: string
+  member_email?: string
+  role: string
+}
+
 export default function AuditLogsPage() {
   const { user } = useAuthContext()
   const navigate = useNavigate()
@@ -30,23 +48,31 @@ export default function AuditLogsPage() {
     async function loadLogs(): Promise<void> {
       if (!user) return
 
-      const { data: memberData } = await supabase
+      // Buscar membership do usuário (sem join)
+      const { data: memberData, error: memberError } = await supabase
         .from('organization_members')
         .select('org_id, role')
         .eq('user_id', user.id)
-        .single()
+        .limit(1)
 
-      if (!memberData) {
+      if (memberError) {
+        console.error('Erro ao buscar organização:', memberError)
         navigate('/dashboard')
         return
       }
 
-      setUserRole(memberData.role)
+      if (!memberData || memberData.length === 0) {
+        navigate('/dashboard')
+        return
+      }
+
+      const member = memberData[0]
+      setUserRole(member.role)
 
       const { data: logsData } = await supabase
         .from('audit_logs')
         .select('*')
-        .eq('org_id', memberData.org_id)
+        .eq('org_id', member.org_id)
         .order('created_at', { ascending: false })
 
       setLogs(logsData ?? [])
@@ -71,10 +97,9 @@ export default function AuditLogsPage() {
 
   function renderLogMessage(log: AuditLog): JSX.Element {
     if (log.action === 'role.changed' && log.metadata) {
-      const from = log.metadata.from as string
-      const to = log.metadata.to as string
-      const memberName = (log.metadata.member_name as string) || 'um membro'
-      const changedByName = (log.metadata.changed_by_name as string) || 'Alguém'
+      const meta = log.metadata as unknown as RoleChangedMetadata
+      const memberName = meta.member_name ?? 'um membro'
+      const changedByName = meta.changed_by_name ?? 'Alguém'
       
       return (
         <div className="flex items-center gap-2">
@@ -82,12 +107,46 @@ export default function AuditLogsPage() {
           <span className="text-white">
             <span className="text-zinc-300">{changedByName}</span> alterou o cargo de{' '}
             <span className="text-zinc-300">{memberName}</span>:{' '}
-            <span className={`font-semibold ${roleColors[from] || 'text-zinc-400'}`}>
-              {from}
+            <span className={`font-semibold ${roleColors[meta.from] ?? 'text-zinc-400'}`}>
+              {meta.from}
             </span>
             {' → '}
-            <span className={`font-semibold ${roleColors[to] || 'text-zinc-400'}`}>
-              {to}
+            <span className={`font-semibold ${roleColors[meta.to] ?? 'text-zinc-400'}`}>
+              {meta.to}
+            </span>
+          </span>
+        </div>
+      )
+    }
+
+    if (log.action === 'member.invited' && log.metadata) {
+      const meta = log.metadata as unknown as MemberInvitedMetadata
+      
+      return (
+        <div className="flex items-center gap-2">
+          <span className="text-xl">✉️</span>
+          <span className="text-white">
+            Convite enviado para{' '}
+            <span className="text-zinc-300">{meta.invited_email}</span> como{' '}
+            <span className={`font-semibold ${roleColors[meta.role] ?? 'text-zinc-400'}`}>
+              {meta.role}
+            </span>
+          </span>
+        </div>
+      )
+    }
+
+    if (log.action === 'test_member_added' && log.metadata) {
+      const meta = log.metadata as unknown as TestMemberAddedMetadata
+      
+      return (
+        <div className="flex items-center gap-2">
+          <span className="text-xl">➕</span>
+          <span className="text-white">
+            Membro de teste adicionado:{' '}
+            <span className="text-zinc-300">{meta.member_name}</span> como{' '}
+            <span className={`font-semibold ${roleColors[meta.role] ?? 'text-zinc-400'}`}>
+              {meta.role}
             </span>
           </span>
         </div>

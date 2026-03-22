@@ -38,28 +38,36 @@ export default function DashboardPage() {
     async function loadData(): Promise<void> {
       if (!user) return
 
-      const { data: memberData } = await supabase
+      // PASSO 1: Buscar membership do usuário (sem join)
+      const { data: memberData, error: memberError } = await supabase
         .from('organization_members')
-        .select('*')
+        .select('org_id, role')
         .eq('user_id', user.id)
         .limit(1)
-        .single()
 
-      if (!memberData) {
+      if (memberError) {
+        console.error('Erro ao buscar membro:', memberError)
         navigate('/criar-organizacao')
         return
       }
 
-      setUserRole(memberData.role)
+      if (!memberData || memberData.length === 0) {
+        navigate('/criar-organizacao')
+        return
+      }
 
+      const member = memberData[0]
+      setUserRole(member.role)
+
+      // PASSO 2: Buscar dados da organização separadamente
       const { data: orgData } = await supabase
         .from('organizations')
         .select('*')
-        .eq('id', memberData.org_id)
+        .eq('id', member.org_id)
         .single()
 
       setOrg(orgData)
-      setMembers(await fetchMembers(memberData.org_id))
+      setMembers(await fetchMembers(member.org_id))
       setLoading(false)
     }
 
@@ -91,6 +99,20 @@ export default function DashboardPage() {
       setAddingMember(false)
       return
     }
+
+    // Registrar no audit log
+    await supabase
+      .from('audit_logs')
+      .insert({
+        org_id: org.id,
+        user_id: user?.id,
+        action: 'test_member_added',
+        metadata: {
+          member_name: `${testForm.firstName} ${testForm.lastName}`,
+          member_email: testForm.email,
+          role: testForm.role
+        }
+      })
 
     const novoMembro: MemberWithProfile = {
       id: crypto.randomUUID(),

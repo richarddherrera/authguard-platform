@@ -9,12 +9,12 @@ export default function LoginPage() {
   const [loading, setLoading] = useState(false)
   const [error, setError] = useState<string | null>(null)
 
-  async function handleLogin(e: React.FormEvent) {
+  async function handleLogin(e: React.FormEvent): Promise<void> {
     e.preventDefault()
     setLoading(true)
     setError(null)
 
-    const { error } = await supabase.auth.signInWithPassword({
+    const { data: authData, error } = await supabase.auth.signInWithPassword({
       email,
       password,
     })
@@ -25,7 +25,40 @@ export default function LoginPage() {
       return
     }
 
-    navigate('/dashboard')
+    // PASSO 1: Verificar se o usuário tem org (query simples, sem join)
+    if (authData.user) {
+      const { data: memberData, error: memberError } = await supabase
+        .from('organization_members')
+        .select('org_id, role')
+        .eq('user_id', authData.user.id)
+        .limit(1)
+
+      if (memberError) {
+        console.error('Erro ao verificar org:', memberError)
+        navigate('/criar-organizacao')
+        return
+      }
+
+      if (!memberData || memberData.length === 0) {
+        navigate('/criar-organizacao')
+        return
+      }
+
+      // PASSO 2: Buscar dados da organização separadamente
+      const orgId = memberData[0].org_id
+      const { data: orgData } = await supabase
+        .from('organizations')
+        .select('id, name, slug')
+        .eq('id', orgId)
+        .single()
+
+      if (orgData) {
+        // Redireciona para dashboard com os dados da org
+        navigate('/dashboard')
+      } else {
+        navigate('/criar-organizacao')
+      }
+    }
   }
 
   return (

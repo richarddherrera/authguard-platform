@@ -15,24 +15,33 @@ export default function InvitePage() {
   const [error, setError] = useState<string | null>(null)
 
   useEffect(() => {
-    async function loadOrg() {
+    async function loadOrg(): Promise<void> {
       if (!user) return
-      const { data } = await supabase
+      
+      // Buscar membership do usuário (sem join)
+      const { data, error: memberError } = await supabase
         .from('organization_members')
         .select('org_id, role')
         .eq('user_id', user.id)
-        .single()
+        .limit(1)
 
-      if (!data || (data.role !== 'owner' && data.role !== 'admin')) {
+      if (memberError) {
+        console.error('Erro ao buscar organização:', memberError)
         navigate('/dashboard')
         return
       }
-      setOrgId(data.org_id)
+
+      if (!data || data.length === 0 || (data[0].role !== 'owner' && data[0].role !== 'admin')) {
+        navigate('/dashboard')
+        return
+      }
+      
+      setOrgId(data[0].org_id)
     }
     loadOrg()
   }, [user, navigate])
 
-  async function handleInvite(e: React.FormEvent) {
+  async function handleInvite(e: React.FormEvent): Promise<void> {
     e.preventDefault()
     if (!orgId) return
     setLoading(true)
@@ -47,6 +56,19 @@ export default function InvitePage() {
       setLoading(false)
       return
     }
+
+    // Registrar no audit log
+    await supabase
+      .from('audit_logs')
+      .insert({
+        org_id: orgId,
+        user_id: user?.id,
+        action: 'member.invited',
+        metadata: {
+          invited_email: email,
+          role: role
+        }
+      })
 
     setSuccess(true)
     setLoading(false)
